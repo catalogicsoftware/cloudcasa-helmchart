@@ -1,0 +1,50 @@
+# Role of a cluster that backs up: agent permissions mode backup. A backup job
+# writes snapshots, and the volume that a COPY job makes from a snapshot. It
+# writes no workload.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-backup
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: backup
+rules:
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshots", "volumesnapshotcontents"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshotclasses"]
+    verbs: ["create"]
+  - apiGroups: ["groupsnapshot.storage.k8s.io"]
+    resources: ["volumegroupsnapshots", "volumegroupsnapshotcontents", "volumegroupsnapshotclasses"]
+    verbs: ["create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["create", "patch"]
+  # Backup hooks.
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+  # Backups of KubeVirt VMs with changed block tracking.
+  - apiGroups: ["backup.kubevirt.io"]
+    resources: ["virtualmachinebackups", "virtualmachinebackuptrackers"]
+    verbs: ["get", "create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudcasa-backup
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloudcasa-backup
+subjects:
+  - kind: ServiceAccount
+    name: cloudcasa-io
+    namespace: $agentNamespace

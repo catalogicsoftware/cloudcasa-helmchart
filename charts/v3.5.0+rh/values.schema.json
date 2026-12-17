@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Values",
+  "type": "object",
+  "properties": {
+    "clusterID": {
+      "description": "Cluster ID",
+      "type": "string"
+    },
+    "image": {
+      "description": "Container Image",
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "tag"
+      ]
+    },
+    "imagePullSecret": {
+      "description": "Name of secret to use for image registry credentials",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "server": {
+      "description": "CloudCasa server configuration",
+      "type": "object",
+      "properties": {
+        "address": {
+          "description": "Server address and port",
+          "type": "string"
+        },
+        "skipTLSVerification": {
+          "description": "Skip TLS certificate verification (useful for self-signed certificates)",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "address",
+        "skipTLSVerification"
+      ]
+    },
+    "agentPermissions": {
+      "description": "Runs the agent without cluster-admin. Use the same modes as set for the cluster in CloudCasa.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "modes": {
+          "description": "Empty: cluster-admin. Otherwise one or more of dr, backup, restore.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "dr",
+              "backup",
+              "restore"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "image"
+  ]
+}

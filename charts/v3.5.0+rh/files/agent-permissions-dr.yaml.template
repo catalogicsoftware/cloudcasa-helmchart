@@ -1,0 +1,38 @@
+# Role of a cluster in a DR plan: agent permissions mode dr. A DR stops the
+# workloads on one cluster and restores them on the other, so this mode also
+# gets the roles of a restore (agent-permissions-restore.yaml.template).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-dr
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: dr
+rules:
+  # Stopping the workloads of a DR plan.
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale", "statefulsets/scale"]
+    verbs: ["get", "update"]
+  - apiGroups: ["kubevirt.io"]
+    resources: ["virtualmachines"]
+    verbs: ["patch"]
+  # Volumes of an HPE array.
+  - apiGroups: ["storage.hpe.com"]
+    resources: ["hpevolumeinfos"]
+    verbs: ["create", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudcasa-dr
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: dr
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloudcasa-dr
+subjects:
+  - kind: ServiceAccount
+    name: cloudcasa-io
+    namespace: $agentNamespace

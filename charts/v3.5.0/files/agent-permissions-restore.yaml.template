@@ -1,0 +1,153 @@
+# Roles of a cluster that restores: agent permissions modes restore and dr.
+
+# What a restore may write. Kubernetes fills this role with the rules of every
+# ClusterRole that carries the label cloudcasa.io/aggregate-to-restore.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-restore
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: restore
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        cloudcasa.io/aggregate-to-restore: "true"
+rules: []
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudcasa-restore
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: restore
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloudcasa-restore
+subjects:
+  - kind: ServiceAccount
+    name: cloudcasa-io
+    namespace: $agentNamespace
+---
+# The usual application kinds, volumes, and the mover of a restore.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-restore-base
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: restore
+    cloudcasa.io/aggregate-to-restore: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "secrets", "serviceaccounts", "persistentvolumeclaims",
+                "endpoints", "replicationcontrollers", "limitranges", "resourcequotas", "podtemplates"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets", "controllerrevisions"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["create", "patch"]
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["create", "patch"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["delete"]
+  - apiGroups: ["snapshot.storage.k8s.io"]
+    resources: ["volumesnapshots", "volumesnapshotcontents", "volumesnapshotclasses"]
+    verbs: ["create", "patch", "delete"]
+  - apiGroups: ["groupsnapshot.storage.k8s.io"]
+    resources: ["volumegroupsnapshotcontents", "volumegroupsnapshotcontents/status"]
+    verbs: ["patch", "delete"]
+  # Restore hooks.
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  # The mover that a restore starts in the target namespace.
+  - apiGroups: [""]
+    resources: ["pods", "serviceaccounts", "secrets", "configmaps"]
+    verbs: ["update", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["create", "update", "delete"]
+---
+# Every kind, custom resources included. To restore only chosen kinds, remove
+# this ClusterRole and add one with the same label that lists them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-restore-all-kinds
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: restore
+    cloudcasa.io/aggregate-to-restore: "true"
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["create", "patch"]
+---
+# Roles and RoleBindings inside namespaces. Kubernetes refuses a Role that
+# grants a right its creator does not hold, and a RoleBinding to a role its
+# creator may not bind. "escalate" and "bind" lift that for the named kinds.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-restore-rbac
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: restore
+    cloudcasa.io/aggregate-to-restore: "true"
+rules:
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles", "rolebindings"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles"]
+    verbs: ["escalate", "bind"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames: ["view", "edit", "admin"]
+    verbs: ["bind"]
+  # OpenShift: the roles of the RoleBindings that every project gets.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    resourceNames: ["system:deployer", "system:image-builder", "system:image-puller"]
+    verbs: ["bind"]
+---
+# OpenShift: a restore brings back RoleBindings to the roles of security
+# context constraints. Kubernetes allows that only if the agent itself may
+# use them. Other clusters ignore this role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudcasa-restore-scc
+  labels:
+    component: kubeagent-backup-helper
+    cloudcasa.io/agent-permissions: restore
+    cloudcasa.io/aggregate-to-restore: "true"
+rules:
+  - apiGroups: ["security.openshift.io"]
+    resources: ["securitycontextconstraints"]
+    verbs: ["use"]

@@ -1,0 +1,5 @@
+{{- /* Role sets that replace the cluster-admin binding. The files are copies of the CloudCasa install file's role templates. */ -}}
+{{- range (include "cloudcasa.agentPermissionFiles" . | fromJsonArray) }}
+---
+{{ $.Files.Get (printf "files/agent-permissions-%s.yaml.template" .) | replace "$agentNamespace" "cloudcasa-io" }}
+{{- end }}

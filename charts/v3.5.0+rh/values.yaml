@@ -1,0 +1,22 @@
+# clusterID is the CloudCasa Cluster ID. To be provided by the user.
+clusterID: ""
+
+# image is the container repository and tag for the agent manager
+image:
+  repository: "registry.connect.redhat.com/catalogicsoftware/cloudcasa-amds-kagent"
+  tag: "latest"
+
+# imagePullSecret is the name of the secret to use for image registry credentials (optional)
+imagePullSecret:
+
+# server is the configuration for the CloudCasa server.
+server:
+  address: "agent.cloudcasa.io:443"
+  skipTLSVerification: false
+
+# Runs the agent without cluster-admin. Empty: the agent's service account is bound
+# to cluster-admin. Otherwise one or more of dr, backup, restore, the same modes as
+# set for the cluster in CloudCasa. See "Running the agent without cluster-admin"
+# in README.md before using it.
+agentPermissions:
+  modes: []

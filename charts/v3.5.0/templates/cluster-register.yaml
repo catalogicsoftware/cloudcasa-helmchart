@@ -6,10 +6,20 @@
 {{- $image = (index $kubeagentDeployment.spec.template.spec.containers 0).image | default $defaultImage }}
 {{- end }}
 {{- /* Render the namespace when it does not exist yet or this release made it,
-       so that an upgrade never drops it. A namespace made by hand stays out. */}}
+       so that an upgrade never drops it. A namespace made by hand stays out.
+       The agent manager removes Helm's annotations from the namespace. Its
+       managedFields still show then that Helm set the label of this chart. */}}
 {{- $namespace := lookup "v1" "Namespace" "" "cloudcasa-io" }}
 {{- $owner := dig "metadata" "annotations" "meta.helm.sh/release-name" "" $namespace }}
-{{- if or (not $namespace) (eq $owner .Release.Name) }}
+{{- $ours := or (not $namespace) (eq $owner .Release.Name) }}
+{{- if and .Release.IsUpgrade (not $owner) }}
+{{- range (dig "metadata" "managedFields" list $namespace) }}
+{{- if and (contains "helm" (.manager | default "")) (hasKey (dig "fieldsV1" "f:metadata" "f:labels" dict .) "f:component") }}
+{{- $ours = true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $ours }}
 ---
 apiVersion: v1
 kind: Namespace
